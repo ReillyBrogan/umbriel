@@ -35,6 +35,7 @@ namespace umbriel {
     bool arrangingOut() const { return m_arrangingOut; }
     bool exclusiveKeyboard() const;
     bool acceptsKeyboard() const;
+    bool takesFocusOnTypeInOverview() const;
     bool hasKeyboardFocus() const;
     SurfaceBlurOptions blurOptions() const;
     SurfaceBlurOptions popupBlurOptions() const;

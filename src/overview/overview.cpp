@@ -3404,6 +3404,35 @@ namespace umbriel {
     return output->workspaceGroup()->active();
   }
 
+  LayerSurface* Overview::focusOnTypeTarget() const {
+    if (!interactive()) {
+      return nullptr;
+    }
+    Output* output = m_server->outputFromWlr(m_server->preferredOutput());
+    if (output == nullptr) {
+      return nullptr;
+    }
+    constexpr uint32_t kLayers[] = {ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY, ZWLR_LAYER_SHELL_V1_LAYER_TOP};
+    for (const uint32_t layer : kLayers) {
+      wlr_scene_tree* tree = output->layerTree(layer);
+      if (tree == nullptr) {
+        continue;
+      }
+      wlr_scene_node* node = nullptr;
+      wl_list_for_each_reverse(node, &tree->children, link) {
+        SceneNode* sceneNode = sceneNodeFrom(node->data);
+        if (sceneNode == nullptr || sceneNode->kind != SceneNodeKind::LayerSurface) {
+          continue;
+        }
+        auto* surface = static_cast<LayerSurface*>(sceneNode);
+        if (surface->takesFocusOnTypeInOverview()) {
+          return surface;
+        }
+      }
+    }
+    return nullptr;
+  }
+
   void Overview::clearMiddlePress() {
     if (m_middleScrolling) {
       m_server->gestures()->endPointerScroll(true, 0);

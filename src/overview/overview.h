@@ -132,6 +132,8 @@ namespace umbriel {
     void handleTouchpadAxis(wlr_pointer* pointer, bool vertical, double delta, uint32_t timeMsec, double lx, double ly);
     void handleTouchpadFrame();
     bool handleFallbackKey(uint32_t keysym);
+    // The topmost mapped overlay or top layer surface that takes focus when typing in the overview, if any.
+    LayerSurface* focusOnTypeTarget() const;
     // Clear pending badge input for directional focus while interactive. Configured
     // actions retain their regular handlers throughout the closing animation.
     bool handleKeybindAction(KeybindAction action);

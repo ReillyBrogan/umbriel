@@ -298,6 +298,18 @@ namespace umbriel {
         || interactivity == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND;
   }
 
+  bool LayerSurface::takesFocusOnTypeInOverview() const {
+    if (!m_mapped || m_layerSurface == nullptr || !acceptsKeyboard()) {
+      return false;
+    }
+    if (!m_rule.focusOnTypeInOverview.value_or(false)) {
+      return false;
+    }
+    const uint32_t layer = m_layerSurface->current.layer;
+    return (layer == ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY || layer == ZWLR_LAYER_SHELL_V1_LAYER_TOP)
+        && m_layerSurface->current.keyboard_interactive == ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND;
+  }
+
   bool LayerSurface::hasKeyboardFocus() const {
     return m_layerSurface != nullptr && fromSurface(m_server->seat()->wlr()->keyboard_state.focused_surface) == this;
   }
@@ -508,10 +520,13 @@ namespace umbriel {
         out->markBlurBackgroundDirty();
       }
     }
-    // Protocol requires focus for exclusive. On-demand layers also take it as they map: launchers,
-    // quick terminals and panels expect the keyboard right away.
-    // A click or a focus action moves focus off them again, unlike an exclusive layer.
-    if (acceptsKeyboard()) {
+    // Protocol requires focus for exclusive. On-demand layers also take it as they map: launchers, quick
+    // terminals and panels expect the keyboard right away. A layer that opts into focus-on-type waits for a key
+    // while the overview is interactive, so typing in the overview focuses it instead.
+    // A click or a focus action moves focus off normal on-demand layers again, unlike an exclusive layer.
+    const Overview* overview = m_server->overview();
+    const bool waitsForOverviewType = overview != nullptr && overview->interactive() && takesFocusOnTypeInOverview();
+    if (acceptsKeyboard() && !waitsForOverviewType) {
       focus();
     }
     updateBlur();

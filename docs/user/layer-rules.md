@@ -60,6 +60,20 @@ A layer surface declares its own keyboard interactivity through the layer-shell 
 
 Launchers and panels with search fields commonly use `on_demand`.
 
+In the interactive overview, `focus_on_type_in_overview` makes an `on_demand` surface take keyboard focus when the user starts typing, forwarding the triggering key and its modifiers. Only mapped `overlay` and `top` surfaces are considered, and the topmost matching surface wins; a surface that already holds the keyboard keeps it.
+
+| Key                         | Type | Description                                                                        |
+| --------------------------- | ---- | ---------------------------------------------------------------------------------- |
+| `focus_on_type_in_overview` | bool | Focus this `on_demand` layer surface when typing in the overview; default `false`. |
+
+This is intended for launchers with "type to search". Map the surface with keyboard interactivity `none`, switch it to `on_demand`, and commit. The surface then waits unfocused; typing in the overview focuses it and forwards the character. Mapping directly with `on_demand` while the overview is interactive also waits for typing instead of taking focus immediately; outside the interactive overview, `on_demand` still takes focus when it maps. To release focus back to the overview, set keyboard interactivity to `none`, commit, then set it back to `on_demand` and commit again.
+
+```toml
+[[layer_rule]]
+match.namespace = "^my-launcher$"
+focus_on_type_in_overview = true
+```
+
 While a fullscreen window covers an entire output, top-layer surfaces on that output remain underneath it and cannot receive keyboard focus, including with `exclusive` interactivity. When fullscreen content scrolls partly or completely off-screen, top layers are drawn above it and can receive keyboard input. Overlay-layer surfaces can still take focus over fullscreen. Once a top-layer surface is uncovered, an `exclusive` one takes keyboard focus back; an `on_demand` one waits to be clicked.
 
 ## Dim behind

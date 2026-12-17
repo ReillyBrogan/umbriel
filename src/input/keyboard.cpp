@@ -11,6 +11,7 @@
 #include "input/seat.h"
 #include "input/shortcut_keysym.h"
 #include "input/text_input.h"
+#include "layer/layer_surface.h"
 #include "overview/overview.h"
 #include "server/keyboards.h"
 #include "server/overlays.h"
@@ -24,6 +25,19 @@ namespace umbriel {
 
   namespace {
     constexpr Logger kLog("keyboard");
+
+    // A printable Unicode character from the effective keymap state. Controls, function keys, dead keys, and Compose
+    // produce no character or a control code, so they do not trigger focus-on-type.
+    bool isTypingKeysym(xkb_keysym_t keysym) {
+      const uint32_t codepoint = xkb_keysym_to_utf32(keysym);
+      if (codepoint < 0x20
+          || codepoint == 0x7f
+          || (codepoint >= 0x80 && codepoint <= 0x9f)
+          || (codepoint >= 0xd800 && codepoint <= 0xdfff)) {
+        return false;
+      }
+      return codepoint <= 0x10ffff;
+    }
   } // namespace
 
   Keyboard::Keyboard(Server& server, wlr_input_device* device)
@@ -462,6 +476,33 @@ namespace umbriel {
         if (overview != nullptr && overview->interactive() && plain == 0) {
           for (int i = 0; i < nsyms && !handled; ++i) {
             handled = overview->handleFallbackKey(syms[i]);
+          }
+        }
+        // Only an otherwise-unhandled printable press focuses a matching layer surface in the interactive overview.
+        // Mark the key consumed across the enter so it is not advertised as held, then let normal delivery forward the
+        // press and its later release to the new focus owner.
+        if (!handled
+            && !modifierOnly
+            && overview != nullptr
+            && overview->interactive()
+            && !m_server->inputMethodRelay()->ownsKeyboard(m_keyboard)
+            && activeInputMethodGrab() == nullptr) {
+          bool typed = false;
+          for (int i = 0; i < nsyms && !typed; ++i) {
+            typed = isTypingKeysym(syms[i]);
+          }
+          if (typed) {
+            if (LayerSurface* layer = overview->focusOnTypeTarget()) {
+              // The enter must describe the keyboard that produced this press, not whichever device last became the
+              // seat keyboard.
+              wlr_seat_set_keyboard(seat, m_keyboard);
+              const bool wasConsumed = m_consumedKeycodes.contains(event->keycode);
+              m_consumedKeycodes.insert(event->keycode);
+              layer->focus();
+              if (!wasConsumed) {
+                m_consumedKeycodes.erase(event->keycode);
+              }
+            }
           }
         }
       }
